@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>5. Naive Bayes Churn Prediction</title>
+    <style>
+        body { font-family: 'Arial', sans-serif; margin: 40px; background-color: #f7fcf5; }
+        .container { max-width: 650px; margin: auto; background: white; padding: 30px; border-radius: 12px; box-shadow: 0 8px 16px rgba(0,0,0,0.1); }
+        h1 { color: #5a189a; text-align: center; border-bottom: 3px solid #5a189a; padding-bottom: 10px; }
+        label { display: block; margin-top: 15px; font-weight: bold; color: #333; }
+        select { width: 100%; padding: 10px; margin-top: 5px; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box; }
+        button { background-color: #5a189a; color: white; padding: 15px 20px; border: none; border-radius: 6px; cursor: pointer; width: 100%; margin-top: 30px; font-size: 18px; font-weight: bold; }
+        button:hover { background-color: #3c1064; }
+        #result_nb { margin-top: 30px; padding: 25px; border-radius: 8px; font-size: 1.1em; text-align: left; line-height: 1.6; }
+        .high-risk { background-color: #f9eef7; border: 3px solid #9400d3; color: #9400d3; }
+        .low-risk { background-color: #e6f9e6; border: 3px solid #008000; color: #006400; }
+        .explanation { margin-top: 20px; border-top: 1px solid #eee; padding-top: 15px; font-size: 0.9em; color: #777; text-align: justify; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>5. Naive Bayes Churn Prediction Simulation</h1>
+    
+    <p class="explanation">
+        <strong>Method Explanation:</strong> Naive Bayes is a simple probabilistic classifier based on the assumption that all features are independent (the "Naive" part). We calculate the probability of the student churning (P(Churn)) given their profile features (P(Features|Churn)). This method is fast and often used for preliminary triage based on categorical risk flags.
+    </p>
+
+    <label for="has_high_debt">1. Has High Student Debt (Flag):</label>
+    <select id="has_high_debt">
+        <option value="1">Yes (Risk)</option>
+        <option value="0">No (Safe)</option>
+    </select>
+    
+    <label for="poor_attendance">2. Flagged for Poor Attendance:</label>
+    <select id="poor_attendance">
+        <option value="1">Yes (Risk)</option>
+        <option value="0">No (Safe)</option>
+    </select>
+
+    <label for="transfer_student">3. Is a Transfer Student (Higher Initial Risk):</label>
+    <select id="transfer_student">
+        <option value="1">Yes (Risk)</option>
+        <option value="0">No (Safe)</option>
+    </select>
+
+    <label for="no_major_declared">4. Has Not Declared a Major (Wandering):</label>
+    <select id="no_major_declared">
+        <option value="1">Yes (Risk)</option>
+        <option value="0">No (Safe)</option>
+    </select>
+
+    <label for="part_time_enrollment">5. Part-Time Enrollment (Logistical Strain):</label>
+    <select id="part_time_enrollment">
+        <option value="1">Yes (Risk)</option>
+        <option value="0">No (Safe)</option>
+    </select>
+
+    <button onclick="predictChurnNB()">Predict Risk (Naive Bayes)</button>
+
+    <div id="result_nb">
+        Enter student profile and click "Predict Risk (Naive Bayes)".
+    </div>
+</div>
+
+<script>
+// --- Naive Bayes Simulation in JavaScript ---
+
+function predictChurnNB() {
+    // 1. Collect binary/categorical data
+    const highDebt = parseInt(document.getElementById('has_high_debt').value);
+    const poorAttendance = parseInt(document.getElementById('poor_attendance').value);
+    const transferStudent = parseInt(document.getElementById('transfer_student').value);
+    const noMajor = parseInt(document.getElementById('no_major_declared').value);
+    const partTime = parseInt(document.getElementById('part_time_enrollment').value);
+
+    // 2. Simulated Prior and Conditional Probabilities (Trained Model)
+    // P(Feature | Churn=1) = Likelihood of having this feature IF the student churns
+    // P(Feature | Churn=0) = Likelihood of having this feature IF the student stays
+    
+    // Global Prior Probability (P(Churn=1)) - 15% of students churn historically
+    const pChurn = 0.15;
+    const pRetain = 1.0 - pChurn;
+
+    const likelihoods = {
+        // [P(Feature | Churn=1), P(Feature | Churn=0)]
+        'highDebt': [0.65, 0.30], // 65% of dropouts had high debt, 30% of retainers had high debt
+        'poorAttendance': [0.70, 0.25], 
+        'transferStudent': [0.40, 0.20],
+        'noMajor': [0.55, 0.15],
+        'partTime': [0.60, 0.35]
+    };
+
+    // 3. Calculation of Likelihood Products
+    // L(X|Churn) = P(X1|Churn) * P(X2|Churn) * ...
+    let likelihoodChurn = 1.0; 
+    let likelihoodRetain = 1.0;
+    
+    // Factors in order: highDebt, poorAttendance, transferStudent, noMajor, partTime
+    const factors = [highDebt, poorAttendance, transferStudent, noMajor, partTime];
+    const factorKeys = ['highDebt', 'poorAttendance', 'transferStudent', 'noMajor', 'partTime'];
+
+    factors.forEach((value, index) => {
+        const key = factorKeys[index];
+        const [p_f_given_c, p_f_given_r] = likelihoods[key];
+        
+        // Naive Bayes calculation (handling both YES=1 and NO=0 cases)
+        if (value === 1) {
+            likelihoodChurn *= p_f_given_c;
+            likelihoodRetain *= p_f_given_r;
+        } else {
+            // P(NOT Feature | Churn) = 1 - P(Feature | Churn)
+            likelihoodChurn *= (1.0 - p_f_given_c);
+            likelihoodRetain *= (1.0 - p_f_given_r);
+        }
+    });
+
+    // 4. Posterior Probability (P(Churn | Features) - Bayes' Theorem)
+    // P(Churn | X) = (P(X|Churn) * P(Churn)) / (P(X|Churn) * P(Churn) + P(X|Retain) * P(Retain))
+    const numerator = likelihoodChurn * pChurn;
+    const denominator = (likelihoodChurn * pChurn) + (likelihoodRetain * pRetain);
+    
+    const riskProbability = (denominator === 0) ? 0 : numerator / denominator;
+    const riskPercentage = (riskProbability * 100).toFixed(2);
+    
+    // 5. Output and Detailed Recommendation
+    const resultDiv = document.getElementById('result_nb');
+    const threshold = 60; 
+
+    let message = `<h2>CHURN PREDICTION RESULT (NAIVE BAYES SIMULATION)</h2>`;
+    message += `<strong>Predicted Churn Probability: ${riskPercentage}%</strong> (Likelihood Ratio: ${(likelihoodChurn / likelihoodRetain).toFixed(2)})`;
+    
+    if (riskPercentage >= threshold) {
+        resultDiv.className = 'high-risk';
+        message += `<p><strong>HIGH PROBABILISTIC RISK: MULTIPLE CATEGORICAL FLAGS RAISED.</strong></p>`;
+        
+        message += `<h3>PROACTIVE INTERVENTION FOCUS (Prioritized by Risk Domain):</h3><ul>`;
+        
+        // Financial/Logistical Triage
+        if (highDebt === 1 || partTime === 1) {
+             message += `<li><strong>Financial/Logistical Strain:</strong> High debt and/or part-time status severely increase risk. **Action:** Immediate outreach from the Bursar's Office to discuss payment plans and flexible academic scheduling.</li>`;
+        }
+        
+        // Academic/Directional Triage
+        if (poorAttendance === 1 || noMajor === 1) {
+             message += `<li><strong>Academic/Directional Drift:</strong> Poor attendance combined with an undeclared major suggests a lack of direction or motivation. **Action:** Mandatory meeting with a Career Counselor to finalize a major and set clear academic goals.</li>`;
+        }
+        
+        // Transitional Triage
+        if (transferStudent === 1) {
+             message += `<li><strong>Transition Risk:</strong> Transfer students often face unique integration challenges. **Action:** Assign a peer mentor specifically trained to assist transfer students with navigating institutional differences.</li>`;
+        }
+        message += `</ul>`;
+
+    } else {
+        resultDiv.className = 'low-risk';
+        message += `<p><strong>LOW PROBABILISTIC RISK: FEW OR NO CRITICAL FLAGS.</strong></p>`;
+        message += `<p><strong>Recommended Action:</strong> Standard monitoring. Profile suggests stability. Focus on gathering qualitative feedback (surveys) to understand factors contributing to high retention in this demographic.</p>`;
+    }
+
+    resultDiv.innerHTML = message;
+}
+</script>
+
+</body>
+</html>
